@@ -1,0 +1,9 @@
+{
+  "name": "presagiora-astrology-api-example",
+  "version": "1.0.0",
+  "description": "Birth chart web app example for the Presagiora Astrology API on Rapid.",
+  "type": "module",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

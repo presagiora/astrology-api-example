@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Birth chart · Presagiora Astrology API example</title>
+  <style>
+    :root { --bg: #0e0b18; --card: #17122a; --gold: #e8c87a; --text: #ece8f6; --muted: #a9a3bf; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 20px 60px; }
+    h1 { color: var(--gold); font-weight: 600; margin: 0 0 4px; }
+    p.sub { color: var(--muted); margin: 0 0 24px; }
+    form { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; background: var(--card); padding: 20px; border-radius: 12px; }
+    label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+    label.wide { grid-column: 1 / -1; }
+    input, select { padding: 10px; border-radius: 8px; border: 1px solid #3a3058; background: #0f0b1d; color: var(--text); font: inherit; }
+    button { grid-column: 1 / -1; padding: 12px; border: 0; border-radius: 8px; background: var(--gold); color: #1a1426; font-weight: 600; font: inherit; cursor: pointer; }
+    button:disabled { opacity: .6; }
+    .error { color: #ff9b9b; margin-top: 16px; }
+    .big3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0; }
+    .big3 div { background: var(--card); border-radius: 12px; padding: 14px; }
+    .big3 b { display: block; color: var(--gold); text-transform: capitalize; }
+    ul { list-style: none; padding: 0; }
+    li { background: var(--card); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; }
+    li strong { color: var(--gold); text-transform: capitalize; }
+    li small { color: var(--muted); display: block; margin-top: 4px; }
+    footer { margin-top: 32px; color: var(--muted); font-size: 13px; }
+    footer a { color: var(--gold); }
+    @media (max-width: 560px) { form, .big3 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Your birth chart</h1>
+  <p class="sub">Example app for the Presagiora Astrology API.</p>
+
+  <form id="form">
+    <label>Birth date <input type="date" name="date" required></label>
+    <label>Birth time (leave empty if unknown) <input type="time" name="time"></label>
+    <label class="wide">Birthplace <input name="place" placeholder="Madrid, Spain" required></label>
+    <label class="wide">Language
+      <select name="language"><option value="en">English</option><option value="es">Español</option></select>
+    </label>
+    <button>Calculate</button>
+  </form>
+
+  <div id="out"></div>
+
+  <footer>Astrology by <a href="https://www.presagiora.com" target="_blank" rel="noopener">Presagiora</a></footer>
+</main>
+
+<script>
+  const form = document.getElementById("form");
+  const out = document.getElementById("out");
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const label = (id) => id.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+  const cap = (s) => esc(s).replace(/^./, (c) => c.toUpperCase());
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const button = form.querySelector("button");
+    button.disabled = true;
+    out.innerHTML = "";
+    try {
+      const res = await fetch("/chart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error?.message || json.error || "Request failed");
+      render(json);
+    } catch (err) {
+      out.innerHTML = `<p class="error">${esc(err.message)}</p>`;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  function render({ place, data, warnings }) {
+    const byId = Object.fromEntries(data.points.map((p) => [p.id, p]));
+    const big = ["sun", "moon", "ascendant"].filter((id) => byId[id]);
+    out.innerHTML = `
+      <p class="sub">${esc(place)}</p>
+      ${warnings.map((w) => `<p class="sub">${esc(w.message)}</p>`).join("")}
+      <div class="big3">${big.map((id) => `<div><small>${label(id)}</small><b>${cap(byId[id].sign)}</b></div>`).join("")}</div>
+      <ul>${data.points.map((p) => `
+        <li>
+          <strong>${label(p.id)}</strong> in ${cap(p.sign)} ${p.degree}°${p.house ? `, house ${p.house}` : ""}${p.retrograde ? " (retrograde)" : ""}
+          ${p.interpretation?.sign ? `<small>${esc(p.interpretation.sign)}</small>` : ""}
+        </li>`).join("")}
+      </ul>`;
+  }
+</script>
+</body>
+</html>
